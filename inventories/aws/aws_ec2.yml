@@ -1,0 +1,18 @@
+# The servers created by terraform-infra, found by their tags: no IP address to keep up to date. When the Auto Scaling
+# group adds a server, the next "make site INVENTORY=inventories/aws/aws_ec2.yml" configures it too.
+# Needs: AWS credentials, boto3 (pip install boto3) and the Session Manager plugin of the AWS CLI.
+plugin: amazon.aws.aws_ec2
+regions:
+  - eu-west-3
+filters:
+  tag:AnsibleGroup: web
+  instance-state-name: running
+# The instance id is the host name: SSH reaches it through AWS Systems Manager (group_vars/all/main.yml).
+hostnames:
+  - instance-id
+groups:
+  web: true
+# Also one group per Auto Scaling group, e.g. sitinfra_prod_backend, to target only the backend: --limit sitinfra_prod_backend
+keyed_groups:
+  - key: tags.Name
+    separator: ""
