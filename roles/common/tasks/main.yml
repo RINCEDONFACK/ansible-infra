@@ -1,0 +1,82 @@
+# Section 3: updates.
+- name: Upgrade every package
+  ansible.builtin.apt:
+    upgrade: dist
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install base packages
+  ansible.builtin.apt:
+    # python3-debian: needed by deb822_repository (docker role).
+    name: [ca-certificates, curl, python3-debian, unattended-upgrades, chrony]
+
+# The stock 50unattended-upgrades already takes the security updates; this turns the daily run on.
+- name: Turn on automatic security updates
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    mode: "0644"
+
+- name: Check whether a reboot is needed (new kernel)
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: common_reboot_required
+
+# The containers restart by themselves (restart: unless-stopped): about a minute without the site.
+- name: Reboot
+  ansible.builtin.reboot:
+    reboot_timeout: 600
+  when: common_reboot_required.stat.exists
+
+# Section 7: smaller attack surface.
+- name: Remove packages a web server does not need
+  ansible.builtin.apt:
+    name: "{{ common_removed_packages }}"
+    state: absent
+    purge: true
+
+- name: Mount /dev/shm without exec, setuid or devices
+  ansible.posix.mount:
+    path: /dev/shm
+    src: tmpfs
+    fstype: tmpfs
+    opts: defaults,noexec,nosuid,nodev
+    state: mounted
+
+- name: Restrict the cron files to root
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /etc/crontab, mode: "0600" }
+    - { path: /etc/cron.d, mode: "0700" }
+    - { path: /etc/cron.hourly, mode: "0700" }
+    - { path: /etc/cron.daily, mode: "0700" }
+    - { path: /etc/cron.weekly, mode: "0700" }
+    - { path: /etc/cron.monthly, mode: "0700" }
+
+- name: New files readable by their owner and group only (umask 027)
+  ansible.builtin.lineinfile:
+    path: /etc/login.defs
+    regexp: '^UMASK\s'
+    line: UMASK 027
+
+# Section 8: time and logs.
+- name: Set the time zone
+  community.general.timezone:
+    name: "{{ common_timezone }}"
+
+- name: Keep the clock in sync with chrony
+  ansible.builtin.systemd:
+    name: chrony
+    state: started
+    enabled: true
+
+- name: Keep the journal across reboots
+  ansible.builtin.lineinfile:
+    path: /etc/systemd/journald.conf
+    regexp: '^#?Storage='
+    line: Storage=persistent
+  notify: Restart journald

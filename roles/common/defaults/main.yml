@@ -1,0 +1,3 @@
+common_timezone: Africa/Douala
+# Section 7: not needed on a web server.
+common_removed_packages: [telnet, rsh-client, ftp, avahi-daemon, cups, rpcbind]
