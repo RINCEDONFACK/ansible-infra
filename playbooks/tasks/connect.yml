@@ -1,0 +1,21 @@
+# A fresh server answers as root on 22; once the ssh role has run, only admin on ssh_port gets in.
+# Both changes happen in the same sshd reload, so trying admin on ssh_port tells which one applies.
+# The test goes through ssh itself (not a TCP port check) so it also works through AWS Systems Manager.
+- name: Find whether SSH has been hardened
+  ansible.builtin.command: >-
+    ssh -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new
+    {{ ansible_ssh_common_args | default('') }}
+    -p {{ ssh_port }} {{ admin_user }}@{{ ansible_host | default(inventory_hostname) }} true
+  delegate_to: localhost
+  become: false
+  register: connect_hardened
+  changed_when: false
+  failed_when: false
+
+- name: Use root on port 22 until then
+  ansible.builtin.set_fact:
+    ansible_port: "{{ ssh_port if connect_hardened.rc == 0 else 22 }}"
+    ansible_user: "{{ admin_user if connect_hardened.rc == 0 else 'root' }}"
+
+- name: Gather facts
+  ansible.builtin.setup:

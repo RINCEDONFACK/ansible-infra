@@ -1,0 +1,13 @@
+# Firewall before SSH (the new port must be open before sshd moves to it), then fail2ban and the kernel.
+- name: Security
+  hosts: web
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - name: Connect
+      ansible.builtin.import_tasks: tasks/connect.yml
+  roles:
+    - firewall
+    - ssh
+    - fail2ban
+    - sysctl

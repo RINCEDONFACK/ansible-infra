@@ -1,0 +1,24 @@
+# Whole server, in order. Safe to run again. Dry run first: make check.
+- name: Bootstrap
+  ansible.builtin.import_playbook: bootstrap.yml
+
+- name: Security
+  ansible.builtin.import_playbook: security.yml
+
+- name: Docker and Traefik
+  hosts: web
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - name: Connect
+      ansible.builtin.import_tasks: tasks/connect.yml
+  roles:
+    - docker
+    - traefik
+  post_tasks:
+    - name: List the listening ports
+      community.general.listen_ports_facts:
+
+    - name: Show them (only sshd and Traefik should listen on a public address)
+      ansible.builtin.debug:
+        msg: "{{ ansible_facts.tcp_listen | map(attribute='port') | unique | sort }}"

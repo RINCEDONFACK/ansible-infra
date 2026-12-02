@@ -1,0 +1,11 @@
+# Accounts first (admin with sudo, deployer for the pipeline), then base packages and updates.
+- name: Bootstrap
+  hosts: web
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - name: Connect
+      ansible.builtin.import_tasks: tasks/connect.yml
+  roles:
+    - bootstrap
+    - common
