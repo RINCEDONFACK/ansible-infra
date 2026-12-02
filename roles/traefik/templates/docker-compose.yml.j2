@@ -1,0 +1,52 @@
+# Managed by ansible-infra (roles/traefik): edit the template, not this file.
+# HTTPS with Let's Encrypt: an application router asks for its certificate with
+#   traefik.http.routers.<name>.entrypoints=websecure and ...tls.certresolver=myresolver
+name: traefik
+
+services:
+  traefik:
+    # v3.6 or later: older versions cannot talk to Docker Engine 29.
+    image: traefik:v3.6
+    container_name: traefik
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network={{ traefik_network }}
+      - --entrypoints.web.address=:80
+{% if traefik_tls %}
+      # Plain HTTP only answers the certificate challenge and redirects to HTTPS.
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.myresolver.acme.httpchallenge.entrypoint=web
+      - --certificatesresolvers.myresolver.acme.storage=/letsencrypt/acme.json
+{% if traefik_acme_email %}
+      - --certificatesresolvers.myresolver.acme.email={{ traefik_acme_email }}
+{% endif %}
+{% else %}
+      # Behind a load balancer that does HTTPS: the load balancer checks /ping on port 80.
+      - --ping=true
+      - --ping.entrypoint=web
+{% endif %}
+    ports:
+      - "80:80"
+{% if traefik_tls %}
+      - "443:443"
+{% endif %}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Certificates survive restarts (Let's Encrypt limits how often they can be asked for).
+      - letsencrypt:/letsencrypt
+    networks:
+      - {{ traefik_network }}
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  letsencrypt:
+    name: traefik-letsencrypt
+
+networks:
+  {{ traefik_network }}:
+    external: true

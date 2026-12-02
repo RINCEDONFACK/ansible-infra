@@ -1,0 +1,2 @@
+# Accounts allowed to run docker (root-equivalent).
+docker_users: [deployer]

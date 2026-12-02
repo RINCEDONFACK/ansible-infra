@@ -1,0 +1,7 @@
+# Shared by every application: they join it and declare their routes with Docker labels.
+traefik_network: app-net
+# Contact address given to Let's Encrypt (optional).
+traefik_acme_email: ""
+# true: Traefik does HTTPS itself with Let's Encrypt (VPS). false: plain HTTP on 80 behind a load balancer that does
+# HTTPS (AWS); /ping answers 200 for the load balancer's health check.
+traefik_tls: true

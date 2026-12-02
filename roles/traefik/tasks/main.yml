@@ -1,0 +1,22 @@
+- name: Create the shared Docker network
+  ansible.builtin.command: "docker network create {{ traefik_network }}"
+  register: traefik_network_created
+  changed_when: traefik_network_created.rc == 0
+  failed_when: traefik_network_created.rc != 0 and 'already exists' not in traefik_network_created.stderr
+
+- name: Create the Traefik folder
+  ansible.builtin.file:
+    path: /opt/traefik
+    state: directory
+    mode: "0755"
+
+- name: Copy the Traefik stack
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: /opt/traefik/docker-compose.yml
+    mode: "0644"
+
+- name: Start Traefik
+  ansible.builtin.command: docker compose -f /opt/traefik/docker-compose.yml up -d
+  register: traefik_up
+  changed_when: "'Started' in traefik_up.stderr or 'Recreated' in traefik_up.stderr"
