@@ -1,0 +1,63 @@
+# Section 2. Order: admin can log in with its key -> the new port is open in ufw (firewall role) -> only then root
+# and passwords are refused. Keep a second SSH session open during the first run.
+- name: Check that admin can log in with its key before root is closed
+  ansible.builtin.command: >-
+    ssh -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new
+    {{ ansible_ssh_common_args | default('') }}
+    -p {{ ansible_port }} {{ admin_user }}@{{ ansible_host | default(inventory_hostname) }} true
+  delegate_to: localhost
+  become: false
+  changed_when: false
+
+- name: Harden SSH
+  ansible.builtin.template:
+    src: 00-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-hardening.conf
+    mode: "0600"
+    # A typo here would lock everyone out: sshd checks the file before it is put in place.
+    validate: /usr/sbin/sshd -t -f %s
+  register: ssh_config
+
+- name: Restrict sshd_config to root
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_config
+    mode: "0600"
+
+- name: Check whether SSH is socket-activated (Ubuntu 22.10 and later)
+  ansible.builtin.systemd:
+    name: ssh.socket
+  register: ssh_socket
+  failed_when: false
+
+# The socket takes its port from sshd_config through a systemd generator: reload, then restart the socket.
+- name: Restart SSH (socket)
+  ansible.builtin.systemd:
+    name: ssh.socket
+    state: restarted
+    daemon_reload: true
+  when: ssh_config.changed and ssh_socket.status.UnitFileState | default("") == "enabled"
+
+- name: Restart SSH (service)
+  ansible.builtin.systemd:
+    name: ssh
+    state: restarted
+  when: ssh_config.changed and ssh_socket.status.UnitFileState | default("") != "enabled"
+
+- name: Reconnect as admin on the new port
+  ansible.builtin.set_fact:
+    ansible_port: "{{ ssh_port }}"
+    ansible_user: "{{ admin_user }}"
+
+- name: Drop the old connection
+  ansible.builtin.meta: reset_connection
+
+- name: Wait for SSH as admin
+  ansible.builtin.wait_for_connection:
+    timeout: 60
+
+- name: Close port 22
+  community.general.ufw:
+    rule: limit
+    port: "22"
+    proto: tcp
+    delete: true

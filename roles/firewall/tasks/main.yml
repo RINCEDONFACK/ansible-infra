@@ -1,0 +1,37 @@
+# Section 4. Docker writes its own iptables rules and bypasses ufw for published ports: the stacks publish nothing
+# but Traefik's 80; publish anything else on 127.0.0.1 only.
+- name: Install ufw
+  ansible.builtin.apt:
+    name: ufw
+
+- name: Filter IPv6 too
+  ansible.builtin.lineinfile:
+    path: /etc/default/ufw
+    regexp: '^IPV6='
+    line: IPV6=yes
+
+# SSH first, rate-limited (more than 6 attempts in 30 s blocks the address). 22 stays until the ssh role has moved.
+- name: Allow SSH
+  community.general.ufw:
+    rule: limit
+    port: "{{ item }}"
+    proto: tcp
+  loop: "{{ (['22'] if ansible_port | int == 22 else []) + [ssh_port | string] }}"
+
+- name: Allow the web
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop: "{{ firewall_allowed_ports }}"
+
+- name: Allow outgoing traffic
+  community.general.ufw:
+    policy: allow
+    direction: outgoing
+
+- name: Deny incoming traffic by default and turn the firewall on
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming

@@ -1,0 +1,2 @@
+# HTTP (certificate challenge, redirect) and HTTPS.
+firewall_allowed_ports: ["80", "443"]
