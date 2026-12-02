@@ -1,0 +1,10 @@
+# Managed by ansible-infra (roles/fail2ban).
+[DEFAULT]
+bantime = 1h
+findtime = 10m
+maxretry = 3
+backend = systemd
+
+[sshd]
+enabled = true
+port = {{ ssh_port }}

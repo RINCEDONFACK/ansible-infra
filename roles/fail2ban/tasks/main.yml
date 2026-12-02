@@ -1,0 +1,17 @@
+# Section 5.
+- name: Install fail2ban
+  ansible.builtin.apt:
+    name: [fail2ban, python3-systemd]
+
+- name: Configure the jails
+  ansible.builtin.template:
+    src: jail.local.j2
+    dest: /etc/fail2ban/jail.local
+    mode: "0644"
+  notify: Restart fail2ban
+
+- name: Start fail2ban
+  ansible.builtin.systemd:
+    name: fail2ban
+    state: started
+    enabled: true
