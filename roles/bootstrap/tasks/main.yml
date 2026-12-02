@@ -1,0 +1,44 @@
+# Section 1: accounts. Runs as root the first time, then as admin through sudo.
+- name: Create the admin account (sudo, strong password for sudo and the VNC console)
+  ansible.builtin.user:
+    name: "{{ admin_user }}"
+    shell: /bin/bash
+    groups: sudo
+    append: true
+    # Fixed salt per host: the hash only changes when the password does.
+    password: "{{ vault_admin_password | password_hash('sha512', (inventory_hostname | hash('sha1'))[:16]) }}"
+  no_log: true
+
+- name: Install your key for admin
+  ansible.posix.authorized_key:
+    user: "{{ admin_user }}"
+    key: "{{ lookup('file', admin_public_key_file | expanduser) }}"
+    exclusive: true
+
+- name: Create the deployer account (pipeline only, no password, no sudo)
+  ansible.builtin.user:
+    name: deployer
+    shell: /bin/bash
+    password_lock: true
+
+- name: Install the pipeline key for deployer
+  ansible.posix.authorized_key:
+    user: deployer
+    key: "{{ lookup('file', deployer_public_key_file | expanduser) }}"
+    exclusive: true
+
+- name: Create the applications folder
+  ansible.builtin.file:
+    path: /home/deployer/apps
+    state: directory
+    owner: deployer
+    group: deployer
+    mode: "0750"
+
+- name: Log every sudo command
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/10-logging
+    content: |
+      Defaults logfile=/var/log/sudo.log
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
