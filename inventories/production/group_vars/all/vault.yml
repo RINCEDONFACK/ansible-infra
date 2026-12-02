@@ -1,0 +1,2 @@
+# Exemple. Mettre un vrai mot de passe puis chiffrer ce fichier : ansible-vault encrypt inventories/production/group_vars/all/vault.yml
+vault_admin_password: "change-me"

@@ -1,0 +1,12 @@
+# Admin account: sudo, your own key, password in vault.yml (sudo and the Contabo VNC console).
+admin_user: admin
+admin_public_key_file: ~/.ssh/id_ed25519.pub
+# Account of the GitHub Actions pipeline: docker only, no sudo. Its private key is the VPS_SSH_KEY secret.
+deployer_public_key_file: ~/.ssh/siteweb_deployer.pub
+
+ssh_port: 2222
+
+# After the first run: admin on ssh_port. Before it, playbooks/tasks/connect.yml falls back to root on 22.
+ansible_user: "{{ admin_user }}"
+ansible_port: "{{ ssh_port }}"
+ansible_become_password: "{{ vault_admin_password }}"
